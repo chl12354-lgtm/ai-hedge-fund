@@ -36,6 +36,12 @@ def test_form_shows_breads_and_only_future_slots(client):
     assert "19:30" in r.text and "20:00" not in r.text
 
 
+def test_booking_window_is_one_week(client):
+    page = client.get("/").text
+    assert '"2026-12-08"' in page and '"2026-12-09"' not in page
+    assert reserve(client, pickup_date="2026-12-08", pickup_time="08:00").status_code == 303
+
+
 def test_create_and_view_reservation(client):
     r = reserve(client)
     assert r.status_code == 303
@@ -49,7 +55,7 @@ def test_create_and_view_reservation(client):
     ({"pickup_time": "10:00"}, "시간을 다시"),          # 너무 이른 시간
     ({"pickup_time": "21:00"}, "시간을 다시"),          # 영업시간 밖
     ({"pickup_date": "2026-11-30"}, "날짜를 다시"),     # 과거
-    ({"pickup_date": "2027-01-30"}, "날짜를 다시"),     # 너무 먼 날
+    ({"pickup_date": "2026-12-09"}, "날짜를 다시"),     # 일주일(12/8)보다 뒤
     ({"qty_1": "0", "qty_2": "0"}, "한 개 이상"),
     ({"qty_1": "-1"}, "수량은"),
     ({"qty_1": "999"}, "수량은"),
@@ -92,17 +98,26 @@ def test_admin_list_totals_and_status(client):
             qty_1="1", qty_2="0")
     login(client)
 
-    page = client.get("/admin?date=2026-12-01").text
-    assert "예약 2건" in page
+    page = client.get("/admin").text  # 날짜 없이 열면 오늘
+    assert "오늘 · 12월 1일" in page and "픽업할 예약 <strong>2건</strong>" in page
     assert page.index("10:30") < page.index("11:00")  # 시간순
     assert "<span>우유식빵</span><strong>3개</strong>" in page
+    assert "끝난 예약" not in page
 
+    # 수령완료·취소된 예약은 합계와 위쪽 목록에서 빠지고 아래 '끝난 예약'으로 간다
     r = client.post("/admin/reservations/1/status",
-                    data={"status": "cancelled", "date": "2026-12-01"}, follow_redirects=False)
+                    data={"status": "picked_up", "date": "2026-12-01"}, follow_redirects=False)
     assert r.headers["location"] == "/admin?date=2026-12-01"
-    page = client.get("/admin?date=2026-12-01").text
-    assert "예약 1건" in page
+    client.post("/admin/reservations/2/status", data={"status": "ready"})
+    page = client.get("/admin").text
+    assert "픽업할 예약 <strong>1건</strong>" in page
     assert "<span>우유식빵</span><strong>1개</strong>" in page
+    assert "<span>소금빵</span>" not in page
+    assert page.index("이손님") < page.index("끝난 예약 1건") < page.index("김손님")
+
+    other = client.get("/admin?date=2026-12-02").text
+    assert "오늘 ·" not in other and 'href="/admin" class="today-link"' in other
+    assert "이 날 픽업할 예약이 없어요" in other
 
     assert client.post("/admin/reservations/1/status", data={"status": "bogus"}).status_code == 400
     assert client.post("/admin/reservations/99/status", data={"status": "ready"}).status_code == 404

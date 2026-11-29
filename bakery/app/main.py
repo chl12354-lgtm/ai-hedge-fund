@@ -27,6 +27,8 @@ STATUS_LABELS = {
     "cancelled": "취소",
 }
 
+OPEN_STATUSES = ("pending", "ready")  # 아직 찾아가지 않은 예약
+
 MAX_QTY_PER_ITEM = 50
 RATE_LIMIT_COUNT = 3           # 같은 연락처로
 RATE_LIMIT_WINDOW = timedelta(minutes=10)  # 이 시간 안에 최대 RATE_LIMIT_COUNT건
@@ -44,7 +46,7 @@ class Settings:
     open_time: str = field(default_factory=lambda: os.environ.get("BAKERY_OPEN", "08:00"))
     close_time: str = field(default_factory=lambda: os.environ.get("BAKERY_CLOSE", "20:00"))
     slot_minutes: int = 30
-    days_ahead: int = 14         # 오늘부터 며칠 뒤까지 예약 가능
+    days_ahead: int = 7          # 오늘부터 며칠 뒤까지 예약 가능 (일주일)
     lead_minutes: int = 30       # 지금부터 최소 몇 분 뒤 시간만 선택 가능
 
 
@@ -221,23 +223,30 @@ def create_app(settings: Optional[Settings] = None,
         with conn() as c:
             reservations = db.list_reservations_for_date(c, day.isoformat())
 
-        # 시간대별로 묶고, 취소 제외 빵별 합계 계산
+        # 아직 찾아가지 않은 예약(대기/준비완료)을 먼저 시간대별로 보여 주고,
+        # 수령완료·취소된 예약은 아래 접힌 영역으로 보낸다.
         groups: dict[str, list] = {}
+        done: list = []
         totals: dict[str, int] = {}
         for r in reservations:
-            groups.setdefault(r["pickup_at"][11:], []).append(r)
-            if r["status"] != "cancelled":
+            if r["status"] in OPEN_STATUSES:
+                groups.setdefault(r["pickup_at"][11:], []).append(r)
                 for i in r["items"]:
                     totals[i["name"]] = totals.get(i["name"], 0) + i["quantity"]
-        active_count = sum(1 for r in reservations if r["status"] != "cancelled")
+            else:
+                done.append(r)
 
+        today = clock().date()
         return templates.TemplateResponse(request, "admin/list.html", {
             "day": day,
+            "is_today": day == today,
+            "today": today,
             "prev_day": day - timedelta(days=1),
             "next_day": day + timedelta(days=1),
             "groups": groups,
+            "done": done,
             "totals": totals,
-            "active_count": active_count,
+            "open_count": sum(len(v) for v in groups.values()),
         })
 
     @app.post("/admin/reservations/{reservation_id}/status")

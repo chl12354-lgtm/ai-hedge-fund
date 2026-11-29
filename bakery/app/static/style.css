@@ -78,3 +78,9 @@ button.link { border: 0; background: none; color: var(--accent); padding: 0; }
 .res p { margin: 8px 0; }
 .res.status-cancelled { opacity: .55; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.today-link { font-size: .95rem !important; border: 1px solid var(--accent); border-radius: 8px; padding: 6px 10px !important; }
+.done { margin: 24px 0; }
+.done summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+.small-time { margin: 12px 0 0; font-weight: 700; }
+.count { margin: 0 0 8px; color: var(--muted); }
+.count strong { color: var(--ink); }
