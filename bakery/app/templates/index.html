@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>빵 예약하기</h1>
+<p class="lead">드시고 싶은 빵과 찾으러 오실 시간을 골라 주세요. 결제는 가게에서 해요.</p>
+
+{% if errors %}
+<div class="alert" role="alert">
+  <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form method="post" action="/reservations" class="card">
+  <fieldset>
+    <legend>1. 빵 고르기</legend>
+    {% if not breads %}<p class="muted">지금은 예약 가능한 빵이 없어요.</p>{% endif %}
+    <ul class="breads">
+      {% for b in breads %}
+      <li>
+        <label for="qty_{{ b.id }}">
+          <span class="name">{{ b.name }}</span>
+          <span class="price">{{ b.price|won }}</span>
+        </label>
+        <div class="stepper">
+          <button type="button" data-step="-1" aria-label="{{ b.name }} 하나 빼기">−</button>
+          <input type="number" id="qty_{{ b.id }}" name="qty_{{ b.id }}" min="0" max="{{ max_qty }}"
+                 inputmode="numeric" data-price="{{ b.price }}"
+                 value="{{ values.get('qty_' ~ b.id, '0') }}">
+          <button type="button" data-step="1" aria-label="{{ b.name }} 하나 더하기">+</button>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="total">합계 <strong id="total">0원</strong></p>
+  </fieldset>
+
+  <fieldset>
+    <legend>2. 찾으러 올 시간</legend>
+    {% if dates %}
+    <div class="row">
+      <label>날짜
+        <select name="pickup_date" id="pickup_date" required>
+          {% for d in dates %}
+          <option value="{{ d.isoformat() }}" {% if values.pickup_date == d.isoformat() %}selected{% endif %}>
+            {{ d.month }}월 {{ d.day }}일 ({{ "월화수목금토일"[d.weekday()] }})
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>시간
+        <select name="pickup_time" id="pickup_time" required
+                data-selected="{{ values.get('pickup_time', '') }}"></select>
+      </label>
+    </div>
+    {% else %}
+    <p class="muted">지금은 예약 가능한 날짜가 없어요.</p>
+    {% endif %}
+  </fieldset>
+
+  <fieldset>
+    <legend>3. 예약하시는 분</legend>
+    <div class="row">
+      <label>이름
+        <input name="customer_name" maxlength="20" required autocomplete="name"
+               value="{{ values.get('customer_name', '') }}">
+      </label>
+      <label>전화번호 뒷자리 4자리
+        <input name="phone" pattern="\d{4}" maxlength="4" inputmode="numeric" required
+               value="{{ values.get('phone', '') }}">
+      </label>
+    </div>
+  </fieldset>
+
+  <button type="submit" class="primary">예약하기</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const slotsByDate = {{ slots_by_date | tojson }};
+  const dateSel = document.getElementById('pickup_date');
+  const timeSel = document.getElementById('pickup_time');
+  function fillTimes() {
+    if (!dateSel) return;
+    const wanted = timeSel.value || timeSel.dataset.selected;
+    timeSel.innerHTML = '';
+    for (const s of slotsByDate[dateSel.value] || []) {
+      const o = new Option(s, s);
+      if (s === wanted) o.selected = true;
+      timeSel.add(o);
+    }
+  }
+  dateSel && dateSel.addEventListener('change', fillTimes);
+  fillTimes();
+
+  const inputs = document.querySelectorAll('input[data-price]');
+  function updateTotal() {
+    let sum = 0;
+    inputs.forEach(i => sum += (parseInt(i.value, 10) || 0) * Number(i.dataset.price));
+    document.getElementById('total').textContent = sum.toLocaleString('ko-KR') + '원';
+  }
+  document.querySelectorAll('.stepper button').forEach(btn => btn.addEventListener('click', () => {
+    const input = btn.parentElement.querySelector('input');
+    const next = (parseInt(input.value, 10) || 0) + Number(btn.dataset.step);
+    input.value = Math.min(Number(input.max), Math.max(0, next));
+    updateTotal();
+  }));
+  inputs.forEach(i => i.addEventListener('input', updateTotal));
+  updateTotal();
+</script>
+{% endblock %}

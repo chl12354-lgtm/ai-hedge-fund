@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}빵 메뉴 · 동네 빵집{% endblock %}
+{% block nav %}{% include "admin/_nav.html" %}{% endblock %}
+{% block content %}
+<h1>빵 메뉴</h1>
+{% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+<section class="card">
+  <table class="items">
+    {% for b in breads %}
+    <tr class="{% if not b.is_active %}inactive{% endif %}">
+      <td>{{ b.name }}</td><td class="num">{{ b.price|won }}</td>
+      <td class="num">
+        <form method="post" action="/admin/breads/{{ b.id }}/toggle">
+          <input type="hidden" name="active" value="{{ 0 if b.is_active else 1 }}">
+          <button type="submit" class="small">{{ "판매 중지" if b.is_active else "다시 판매" }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+<form method="post" action="/admin/breads" class="card">
+  <h2>새 빵 추가</h2>
+  <div class="row">
+    <label>이름 <input name="name" maxlength="30" required></label>
+    <label>가격(원) <input name="price" inputmode="numeric" pattern="\d+" required></label>
+  </div>
+  <button type="submit" class="primary">추가</button>
+</form>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}사장님 로그인 · 동네 빵집{% endblock %}
+{% block content %}
+<form method="post" action="/admin/login" class="card narrow">
+  <h1>사장님 로그인</h1>
+  {% if not configured %}
+  <div class="alert">서버에 <code>BAKERY_ADMIN_PASSWORD</code> 환경변수가 설정되지 않아 로그인할 수 없어요.</div>
+  {% endif %}
+  {% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+  <label>비밀번호 <input type="password" name="password" required autofocus autocomplete="current-password"></label>
+  <button type="submit" class="primary">들어가기</button>
+</form>
+{% endblock %}

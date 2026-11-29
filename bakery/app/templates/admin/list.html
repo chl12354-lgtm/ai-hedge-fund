@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}예약 목록 · 동네 빵집{% endblock %}
+{% block nav %}{% include "admin/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="day-nav">
+  <a href="/admin?date={{ prev_day.isoformat() }}" aria-label="전날">‹</a>
+  <form method="get" action="/admin">
+    <input type="date" name="date" value="{{ day.isoformat() }}" onchange="this.form.submit()">
+  </form>
+  <a href="/admin?date={{ next_day.isoformat() }}" aria-label="다음날">›</a>
+</div>
+<h1>{{ day.month }}월 {{ day.day }}일 ({{ "월화수목금토일"[day.weekday()] }}) 예약 {{ active_count }}건</h1>
+
+<section class="card">
+  <h2>준비할 빵 합계 <span class="muted">(취소 제외)</span></h2>
+  {% if totals %}
+  <ul class="totals">
+    {% for name, qty in totals.items() %}<li><span>{{ name }}</span><strong>{{ qty }}개</strong></li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted">이 날 예약이 없어요.</p>{% endif %}
+</section>
+
+{% for slot, rows in groups.items() %}
+<section class="slot">
+  <h2 class="slot-time">{{ slot }}</h2>
+  {% for r in rows %}
+  <article class="card res status-{{ r.status }}">
+    <header>
+      <strong>{{ r.customer_name }}</strong> <span class="muted">뒷자리 {{ r.phone }} · {{ r.code }}</span>
+      <span class="badge status-{{ r.status }}">{{ STATUS_LABELS[r.status] }}</span>
+    </header>
+    <p>{% for i in r["items"] %}{{ i.name }} {{ i.quantity }}개{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    <form method="post" action="/admin/reservations/{{ r.id }}/status" class="actions">
+      <input type="hidden" name="date" value="{{ day.isoformat() }}">
+      {% for key, label in STATUS_LABELS.items() if key != r.status %}
+      <button type="submit" name="status" value="{{ key }}" class="small{% if key == 'cancelled' %} danger{% endif %}">{{ label }}</button>
+      {% endfor %}
+    </form>
+  </article>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endblock %}
