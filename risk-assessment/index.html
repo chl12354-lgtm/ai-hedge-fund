@@ -1,0 +1,400 @@
+<title>위험성평가표 작성기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for a safety manager
+   IDEA the paper 위험성평가표 plus the risk matrix printed on safety boards
+   PICTURE live 가능성×중대성 matrix with counts before and after 감소대책
+   COLOUR white ground, near-black ink, safety signage green / yellow / red, one dark green lead
+   TYPE IBM Plex Sans KR 700 + IBM Plex Sans KR
+   LAYOUT laptop: left info + task picker, right matrix + export; below, hazard cards grouped by 작업. phone: title, matrix, picker, cards */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1311);--ink:light-dark(#15191a,#e8ecea);--mute:light-dark(#5b6463,#9aa5a2);--line:light-dark(#d9dedd,#2a3330);--panel:light-dark(#f4f6f5,#161d1a);--lead:light-dark(#0b6b3a,#4fc285);--lo:light-dark(#2f9e5b,#2f9e5b);--mid:light-dark(#f2b705,#e0aa0a);--hi:light-dark(#d7261e,#e0453c);--lo-bg:light-dark(#dff3e6,#173826);--mid-bg:light-dark(#fff1c2,#3d3210);--hi-bg:light-dark(#fbd9d6,#4a1a17)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(22px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.08;letter-spacing:-.02em;margin:0 0 6px;font-weight:700}
+h2{font-size:20px;margin:0 0 12px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0;max-width:62ch}
+.top{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);margin-top:22px}
+@media(min-width:900px){.top{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.info{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(12em,1fr))}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:3px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+textarea{resize:vertical;min-height:2.6em;line-height:1.45}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--lead);outline-offset:1px}
+.method{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--bg)}
+.seg button[aria-pressed=true]{background:var(--lead);color:#fff}
+button{font:inherit;font-size:15px;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:9px 14px;min-height:44px}
+button:hover{border-color:var(--lead)}
+button.primary{background:var(--lead);border-color:var(--lead);color:#fff;font-weight:600}
+.groups{display:grid;gap:14px;margin-top:16px}
+.gname{font-size:13px;color:var(--mute);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:7px 12px;font-size:15px;border-radius:20px}
+.chip.on{background:var(--lo-bg);border-color:var(--lo)}
+.chip.on::before{content:"✓ ";color:var(--lo);font-weight:700}
+.matrix{display:grid;grid-template-columns:auto repeat(var(--n),minmax(0,1fr));gap:4px;align-items:stretch}
+.mx-cell{border-radius:6px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;position:relative}
+.mx-cell .score{position:absolute;top:4px;left:6px;font-size:12px;opacity:.7}
+.mx-cell .cnt{font-size:24px;font-weight:700;line-height:1}
+.mx-cell .aft{font-size:13px;margin-top:2px}
+.mx-cell.empty .cnt{opacity:.25}
+.b-lo{background:var(--lo-bg)}.b-mid{background:var(--mid-bg)}.b-hi{background:var(--hi-bg)}
+.axis{font-size:13px;color:var(--mute);display:flex;align-items:center;justify-content:center;text-align:center;padding:2px 4px}
+.axis.y{justify-content:flex-end;text-align:right;padding-right:6px}
+.axtitle{font-size:13px;color:var(--mute);margin:6px 0 0;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:10px;margin:16px 0}
+.stat b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mute)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.msg{font-size:14px;color:var(--lead);min-height:1.5em;margin-top:8px}
+.task{margin-top:26px}
+.taskhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:6px;margin-bottom:12px}
+.taskhead input{font-size:19px;font-weight:700;border-color:transparent;background:transparent;padding:4px 6px;flex:1 1 14em}
+.taskhead input:hover{border-color:var(--line)}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:760px){.card{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+.row2{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(11em,1fr))}
+.risk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:6px;font-weight:700;white-space:nowrap;min-height:38px;font-variant-numeric:tabular-nums}
+.riskbox{border-radius:8px;padding:10px;background:var(--panel)}
+.riskbox h3{font-size:14px;margin:0 0 8px;font-weight:600}
+.cardfoot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;grid-column:1/-1}
+.del{color:var(--hi);border-color:transparent;font-size:14px;min-height:36px;padding:6px 10px}
+.empty-state{border:1px dashed var(--line);border-radius:10px;padding:28px;text-align:center;color:var(--mute);margin-top:22px}
+.note{font-size:13px;color:var(--mute);margin-top:30px;max-width:80ch}
+@media(max-width:899px){.top>div:last-child{order:-1}}
+@media(max-width:600px){.mx-cell{min-height:46px}.mx-cell .cnt{font-size:20px}}
+</style>
+
+<div class="band"><div class="wrap">
+  <h1>위험성평가표 작성기</h1>
+  <p class="sub">작업을 고르면 유해·위험요인과 감소대책 초안이 채워집니다. 가능성·중대성은 현장에 맞게 고치고, 엑셀로 받으면 됩니다.</p>
+
+  <div class="top">
+    <div>
+      <div class="panel">
+        <h2>평가 정보</h2>
+        <div class="info">
+          <div><label for="i-site">사업장명</label><input id="i-site"></div>
+          <div><label for="i-dept">부서·공정</label><input id="i-dept"></div>
+          <div><label for="i-date">평가일</label><input id="i-date" type="date"></div>
+          <div><label for="i-kind">평가 구분</label><select id="i-kind"><option>최초평가</option><option>정기평가</option><option>수시평가</option><option>상시평가</option></select></div>
+          <div><label for="i-who">평가자</label><input id="i-who"></div>
+        </div>
+        <div class="method">
+          <span style="font-size:14px;color:var(--mute)">평가 척도</span>
+          <div class="seg" role="group" aria-label="평가 척도">
+            <button id="sc3" type="button">3×3 (상·중·하)</button>
+            <button id="sc5" type="button">5×4 (빈도·강도)</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:16px">
+        <h2>작업 고르기</h2>
+        <div class="groups" id="groups"></div>
+        <div style="margin-top:14px"><button id="addTask" type="button">+ 목록에 없는 작업 직접 추가</button></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <h2 id="mxTitle">위험성 분포</h2>
+        <div id="matrix" class="matrix"></div>
+        <p class="axtitle">가능성(빈도) →</p>
+        <div class="legend"><span><i style="background:var(--lo)"></i>낮음 · 허용</span><span><i style="background:var(--mid)"></i>보통 · 개선</span><span><i style="background:var(--hi)"></i>높음 · 즉시 개선</span><span>큰 숫자 = 개선 전, 작은 숫자 = 개선 후</span></div>
+        <div class="stats" id="stats"></div>
+        <div class="actions">
+          <button class="primary" id="xlsx" type="button">엑셀(.xlsx) 받기</button>
+          <button id="copy" type="button">표 복사</button>
+          <button id="reset" type="button">새로 작성</button>
+        </div>
+        <div class="msg" id="msg" role="status"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="list"></div>
+  <p class="note">처음 화면은 예시입니다. 관련근거는 산업안전보건기준에 관한 규칙 등에서 뽑은 대표 조문이라 적용 전 최신 법령을 확인해 주세요. 위험성 등급 기준(3×3: 1~2 낮음, 3~4 보통, 6~9 높음 / 5×4: 1~3 낮음, 4~8 보통, 9~20 높음)은 회사 위험성평가 실시규정에 맞춰 쓰시면 됩니다.</p>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+{
+const CATS = ["기계적 요인","전기적 요인","화학(물질)적 요인","생물학적 요인","작업특성 요인","작업환경 요인"];
+const K = "기준규칙";
+// 3단계 기준 가능성(L)·중대성(S). 개선 후는 가능성을 한 단계 낮춘 값으로 시작
+const LIB = [
+ {g:"고소·추락",t:"이동식 사다리 작업",h:[
+  ["기계적 요인","사다리가 미끄러지거나 넘어져 작업자 추락",K+" 제42조(추락의 방지)",2,3,"2인 1조 작업(하부에서 사다리 지지), 미끄럼방지 장치가 있는 사다리 사용, 최상부 발판 작업 금지, 높은 곳은 고소작업대·말비계로 대체"],
+  ["기계적 요인","공구·자재가 떨어져 하부 작업자 맞음",K+" 제14조(낙하물에 의한 위험의 방지)",2,2,"공구 낙하방지 끈 사용, 하부 출입통제 및 표지 설치, 안전모 착용"]]},
+ {g:"고소·추락",t:"비계 위 작업",h:[
+  ["기계적 요인","작업발판 단부·개구부에서 추락",K+" 제13조(안전난간), 제56조(작업발판의 구조)",2,3,"안전난간 설치 상태 점검, 작업발판 고정 확인, 안전대 걸이시설 설치 후 안전대 체결"],
+  ["기계적 요인","비계 조립·해체 중 부재 낙하",K+" 제57조(비계 등의 조립·해체 및 변경)",2,2,"조립·해체 구간 출입금지, 달줄·달포대로 부재 운반, 작업 순서 사전 교육"]]},
+ {g:"고소·추락",t:"고소작업대 작업",h:[
+  ["기계적 요인","작업대 상승 중 구조물과 끼임",K+" 제186조(고소작업대 설치 등의 조치)",2,3,"끼임방지 장치 확인, 상부 장애물 사전 확인, 작업대 내 안전대 체결"],
+  ["기계적 요인","경사·연약지반에서 장비 전도",K+" 제186조(고소작업대 설치 등의 조치)",1,3,"아웃트리거 설치, 지반 상태 확인, 작업 전 장비 점검표 확인"]]},
+ {g:"운반·하역",t:"지게차 운반",h:[
+  ["기계적 요인","후진·회전 중 보행자와 부딪힘",K+" 제172조(접촉의 방지)",2,3,"보행통로와 지게차 통로 분리, 후방 카메라·경보장치 설치, 유도자 배치, 제한속도 표지"],
+  ["기계적 요인","적재물이 떨어져 운전자·주변 작업자 맞음",K+" 제180조(헤드가드)",2,2,"적재 하중 준수, 화물 결속, 포크 높이 낮춰 주행, 헤드가드·백레스트 확인"],
+  ["기계적 요인","경사로·급회전 시 지게차 전도",K+" 제171조(전도 등의 방지)",1,3,"경사로 주행 시 화물 쪽을 경사 위로, 급회전 금지, 좌석안전띠 착용"]]},
+ {g:"운반·하역",t:"크레인 인양",h:[
+  ["기계적 요인","와이어로프 끊어짐·탈락으로 인양물 낙하",K+" 제163조(와이어로프 등 달기구의 안전계수), 제166조",2,3,"작업 전 와이어로프·슬링·훅 해지장치 점검, 정격하중 준수, 인양물 하부 출입금지"],
+  ["작업특성 요인","신호 불일치로 인양물과 부딪힘",K+" 제40조(신호)",2,3,"신호수 지정 및 일정한 신호 방법 사용, 무선 신호 확인, 유도로프 사용"]]},
+ {g:"운반·하역",t:"중량물 수작업 운반",h:[
+  ["작업특성 요인","무리한 들기·반복 작업으로 허리 부상(근골격계질환)",K+" 제385조(중량물 취급), 제657조(유해요인 조사)",3,2,"보조기구(대차·리프트) 사용, 2인 운반, 중량 표시, 근골격계 유해요인 조사 및 스트레칭"],
+  ["기계적 요인","운반 중 발에 떨어지거나 손가락 끼임",K+" 제32조(보호구의 지급 등)",2,2,"안전화·장갑 착용, 운반 경로 정리, 내려놓을 때 손 위치 확인"]]},
+ {g:"기계·설비",t:"기계 정비·청소",h:[
+  ["기계적 요인","운전 중인 기계 정비·청소 중 끼임",K+" 제92조(정비 등의 작업 시의 운전정지 등)",2,3,"전원 차단 후 잠금장치·꼬리표(LOTO) 부착, 잔류 에너지 제거 확인, 작업 중 표지 설치"],
+  ["기계적 요인","회전축·벨트에 옷·장갑 말림",K+" 제87조(원동기·회전축 등의 위험 방지)",2,3,"회전부 방호덮개 설치, 회전체 주변 면장갑 착용 금지, 헐렁한 작업복 금지"]]},
+ {g:"기계·설비",t:"프레스·전단기 작업",h:[
+  ["기계적 요인","금형 사이에 손 끼임·절단",K+" 제103조(프레스 등의 위험 방지)",2,3,"광전자식·양수조작식 방호장치 설치 및 작동 확인, 금형 교체 시 안전블록 사용"]]},
+ {g:"기계·설비",t:"연삭기 사용",h:[
+  ["기계적 요인","연삭숫돌 파손으로 파편에 맞음",K+" 제122조(연삭숫돌의 덮개 등)",2,3,"숫돌 덮개 설치, 작업 전 1분·교체 후 3분 시운전, 숫돌 측면 사용 금지(측면용 제외)"],
+  ["기계적 요인","불티·분진이 눈에 튐",K+" 제32조(보호구의 지급 등)",3,1,"보안경·보안면 착용, 주변 가연물 정리"]]},
+ {g:"화기·전기",t:"용접·용단 작업",h:[
+  ["화학(물질)적 요인","불티가 가연물에 옮겨 화재",K+" 제241조(화재위험작업 시의 준수사항), 제241조의2(화재감시자)",2,3,"작업 전 주변 가연물 제거·방화포 설치, 소화기 비치, 화재감시자 배치, 작업 후 30분 이상 잔불 확인"],
+  ["전기적 요인","용접기 홀더·케이블 피복 손상으로 감전",K+" 제306조(교류아크용접기 등)",2,3,"자동전격방지기 설치·작동 확인, 케이블 피복 점검, 젖은 장갑 사용 금지"],
+  ["화학(물질)적 요인","용접 흄 흡입","산업안전보건법 제39조(보건조치)",3,2,"국소배기장치 가동, 방진(흄용) 마스크 착용, 환기 확인"]]},
+ {g:"화기·전기",t:"전기설비 점검·정비",h:[
+  ["전기적 요인","충전부 접촉으로 감전",K+" 제319조(정전전로에서의 전기작업), 제301조(전기 기계·기구 등의 충전부 방호)",2,3,"정전 후 잠금·표지(LOTO), 검전기로 무전압 확인, 절연장갑 등 절연용 보호구 착용"],
+  ["전기적 요인","누전된 전동공구 사용 중 감전",K+" 제302조(전기 기계·기구의 접지), 제304조(누전차단기에 의한 감전방지)",2,3,"누전차단기 설치·월 1회 작동 시험, 접지 확인, 이동식 공구 전선 피복 점검"]]},
+ {g:"보건·환경",t:"밀폐공간 작업",h:[
+  ["작업환경 요인","산소결핍·유해가스로 질식",K+" 제619조(밀폐공간 작업 프로그램), 제619조의2(산소 및 유해가스 농도의 측정), 제620조(환기 등)",2,3,"작업 허가 후 출입, 작업 전·중 산소·유해가스 측정, 지속 환기, 송기마스크 비치"],
+  ["작업환경 요인","구조하러 들어간 사람까지 질식(2차 재해)",K+" 제623조(감시인의 배치 등)",1,3,"외부 감시인 상주, 구조 장비(송기마스크·삼각대·구명줄) 비치, 비상연락 체계 교육"]]},
+ {g:"보건·환경",t:"화학물질 취급",h:[
+  ["화학(물질)적 요인","유해물질이 피부·눈에 닿거나 증기 흡입","산업안전보건법 제114조(물질안전보건자료의 게시 및 교육)",2,2,"MSDS 게시·교육, 보호장갑·보안경·방독마스크 착용, 용기 밀폐·경고표지 부착"],
+  ["화학(물질)적 요인","인화성 물질 증기 점화로 화재·폭발",K+" 제225조(위험물질 등의 제조 등 작업 시의 조치)",1,3,"화기 사용 금지 구역 지정, 환기, 정전기 방지(접지·본딩), 소량씩 보관"]]},
+ {g:"건설·토목",t:"굴착 작업",h:[
+  ["작업환경 요인","굴착면이 무너져 매몰",K+" 제339조(굴착면의 붕괴 등에 의한 위험방지)",2,3,"굴착면 기울기 준수 또는 흙막이 설치, 작업 전 균열·용수 점검, 굴착 단부 자재 적치 금지"],
+  ["기계적 요인","굴착기 회전 반경 내 작업자와 부딪힘",K+" 제20조(출입의 금지 등), 제38조(사전조사 및 작업계획서의 작성 등)",2,3,"작업반경 내 출입통제, 유도자 배치, 작업계획서 작성 및 교육"]]},
+ {g:"공통",t:"통로·작업장 이동",h:[
+  ["작업환경 요인","바닥 물기·자재로 미끄러지거나 걸려 넘어짐",K+" 제3조(전도의 방지)",3,1,"통로 정리정돈, 물기 즉시 제거, 미끄럼방지 매트, 조도 확보"]]}
+];
+const SCALES = {
+ "3":{L:["하 (거의 없음)","중 (가끔 발생)","상 (자주 발생)"],S:["하 (응급처치 수준)","중 (휴업 필요)","상 (사망·영구장해)"],band:r=>r<=2?0:r<=4?1:2},
+ "5":{L:["1 매우 낮음","2 낮음","3 보통","4 높음","5 매우 높음"],S:["1 경미","2 보통 (통원치료)","3 중대 (휴업)","4 치명 (사망·영구장해)"],band:r=>r<=3?0:r<=8?1:2}
+};
+const BN = ["낮음","보통","높음"], BC = ["lo","mid","hi"];
+const conv = {
+ "3to5":{L:{1:2,2:3,3:4},S:{1:2,2:3,3:4}},
+ "5to3":{L:{1:1,2:1,3:2,4:3,5:3},S:{1:1,2:1,3:2,4:3}}
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let seq = 1;
+const uid = () => "r"+(seq++)+Date.now().toString(36);
+const today = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+
+function rowsFromLib(item, scale){
+  const gid = uid();
+  return item.h.map(([cat,hazard,law,L,S,measure])=>{
+    const L2 = Math.max(1,L-1);
+    const r = {id:uid(),gid,task:item.t,cat,hazard,law,cur:"",L,S,measure,L2,S2:S,owner:"",due:""};
+    if(scale==="5"){ const c=conv["3to5"]; r.L=c.L[L]; r.S=c.S[S]; r.L2=c.L[L2]; r.S2=c.S[S]; }
+    return r;
+  });
+}
+function exampleState(){
+  const s = {info:{site:"예시 사업장 (샘플)",dept:"자재창고",date:today(),kind:"정기평가",who:""},scale:"3",rows:[]};
+  s.rows = rowsFromLib(LIB[3],"3").concat(rowsFromLib(LIB[9],"3"));
+  s.rows[0].cur = "지게차 통로 바닥 표시";
+  s.rows[3].cur = "소화기 비치";
+  return s;
+}
+let state;
+try { const raw = localStorage.getItem("ra-draft"); state = raw ? JSON.parse(raw) : null; } catch(e){ state = null; }
+if(!state || !Array.isArray(state.rows)) state = exampleState();
+
+function save(){ try{ localStorage.setItem("ra-draft",JSON.stringify(state)); }catch(e){} }
+const risk = (L,S) => (+L||0)*(+S||0);
+const band = r => SCALES[state.scale].band(r);
+function flash(t){ $("msg").textContent=t; clearTimeout(flash.t); flash.t=setTimeout(()=>$("msg").textContent="",4000); }
+
+function renderInfo(){
+  for(const k of ["site","dept","date","kind","who"]) $("i-"+k).value = state.info[k]||"";
+  $("sc3").setAttribute("aria-pressed",state.scale==="3"); $("sc5").setAttribute("aria-pressed",state.scale==="5");
+}
+function renderChips(){
+  const used = new Set(state.rows.map(r=>r.task));
+  const groups = [...new Set(LIB.map(x=>x.g))];
+  $("groups").innerHTML = groups.map(g=>`<div><div class="gname">${esc(g)}</div><div class="chips">${
+    LIB.map((x,i)=>x.g===g?`<button type="button" class="chip${used.has(x.t)?" on":""}" data-lib="${i}">${esc(x.t)}</button>`:"").join("")
+  }</div></div>`).join("");
+}
+function renderMatrix(){
+  const sc = SCALES[state.scale], nL = sc.L.length, nS = sc.S.length;
+  const m = $("matrix"); m.style.setProperty("--n",nL);
+  const before = {}, after = {};
+  for(const r of state.rows){ before[r.L+"-"+r.S]=(before[r.L+"-"+r.S]||0)+1; after[r.L2+"-"+r.S2]=(after[r.L2+"-"+r.S2]||0)+1; }
+  let h = "";
+  for(let s=nS;s>=1;s--){
+    h += `<div class="axis y">${esc(sc.S[s-1].replace(/\s*\(.*\)/,""))}</div>`;
+    for(let l=1;l<=nL;l++){
+      const k=l+"-"+s, b=before[k]||0, a=after[k]||0, sc2=l*s;
+      h += `<div class="mx-cell b-${BC[band(sc2)]}${b?"":" empty"}" title="가능성 ${l} × 중대성 ${s} = ${sc2}"><span class="score">${sc2}</span><span class="cnt">${b}</span>${a?`<span class="aft">개선 후 ${a}</span>`:""}</div>`;
+    }
+  }
+  h += `<div></div>` + sc.L.map(x=>`<div class="axis">${esc(x.replace(/\s*\(.*\)/,"").replace(/^\d\s/,""))}</div>`).join("");
+  m.innerHTML = h;
+  $("mxTitle").textContent = "위험성 분포 (중대성 ↑ × 가능성 →)";
+  const n = state.rows.length;
+  const hiB = state.rows.filter(r=>band(risk(r.L,r.S))===2).length;
+  const hiA = state.rows.filter(r=>band(risk(r.L2,r.S2))===2).length;
+  const okA = state.rows.filter(r=>band(risk(r.L2,r.S2))===0).length;
+  $("stats").innerHTML = `<div class="stat"><b>${n}</b><span>유해·위험요인</span></div><div class="stat"><b style="color:var(--hi)">${hiB} → ${hiA}</b><span>높음 (개선 전 → 후)</span></div><div class="stat"><b style="color:var(--lo)">${okA}</b><span>개선 후 허용 가능</span></div>`;
+}
+function opts(list,val){ return list.map((x,i)=>`<option value="${i+1}"${+val===i+1?" selected":""}>${esc(x)}</option>`).join(""); }
+function badge(L,S){ const r=risk(L,S), b=band(r); return `<span class="badge b-${BC[b]}">${r} · ${BN[b]}</span>`; }
+function renderList(){
+  if(!state.rows.length){ $("list").innerHTML = `<div class="empty-state">위에서 작업을 고르면 유해·위험요인이 여기에 채워집니다.</div>`; return; }
+  const sc = SCALES[state.scale];
+  const order = [...new Set(state.rows.map(r=>r.gid))];
+  $("list").innerHTML = order.map(gid=>{
+    const rows = state.rows.filter(r=>r.gid===gid);
+    return `<section class="task"><div class="taskhead"><input aria-label="작업명" data-g="${gid}" data-f="task" value="${esc(rows[0].task)}"><button type="button" data-addrow="${gid}">+ 요인 추가</button></div>${
+      rows.map(r=>`<div class="card" data-id="${r.id}">
+        <div style="display:grid;gap:10px">
+          <div class="row2">
+            <div><label>분류</label><select data-f="cat">${CATS.map(c=>`<option${c===r.cat?" selected":""}>${esc(c)}</option>`).join("")}</select></div>
+            <div><label>관련근거(법령 등)</label><input data-f="law" value="${esc(r.law)}"></div>
+          </div>
+          <div><label>유해·위험요인 (위험 상황과 결과)</label><textarea data-f="hazard" rows="2">${esc(r.hazard)}</textarea></div>
+          <div><label>현재 안전보건조치</label><textarea data-f="cur" rows="2" placeholder="지금 현장에서 하고 있는 조치">${esc(r.cur)}</textarea></div>
+        </div>
+        <div style="display:grid;gap:10px">
+          <div class="riskbox"><h3>현재 위험성</h3><div class="risk">
+            <div><label>가능성</label><select data-f="L">${opts(sc.L,r.L)}</select></div>
+            <div><label>중대성</label><select data-f="S">${opts(sc.S,r.S)}</select></div>
+            <div data-badge="1">${badge(r.L,r.S)}</div></div></div>
+          <div><label>위험성 감소대책</label><textarea data-f="measure" rows="3">${esc(r.measure)}</textarea></div>
+          <div class="riskbox"><h3>개선 후 위험성</h3><div class="risk">
+            <div><label>가능성</label><select data-f="L2">${opts(sc.L,r.L2)}</select></div>
+            <div><label>중대성</label><select data-f="S2">${opts(sc.S,r.S2)}</select></div>
+            <div data-badge="2">${badge(r.L2,r.S2)}</div></div></div>
+          <div class="row2">
+            <div><label>담당자</label><input data-f="owner" value="${esc(r.owner)}"></div>
+            <div><label>개선 예정일</label><input type="date" data-f="due" value="${esc(r.due)}"></div>
+          </div>
+        </div>
+        <div class="cardfoot"><span style="font-size:13px;color:var(--mute)">${esc(r.cat)}</span><button type="button" class="del" data-del="${r.id}">이 요인 삭제</button></div>
+      </div>`).join("")
+    }</section>`;
+  }).join("");
+}
+function renderAll(){ renderInfo(); renderChips(); renderMatrix(); renderList(); }
+
+for(const k of ["site","dept","date","kind","who"]) $("i-"+k).addEventListener("input",e=>{ state.info[k]=e.target.value; save(); });
+
+function setScale(s){
+  if(s===state.scale) return;
+  const c = conv[state.scale==="3"?"3to5":"5to3"];
+  for(const r of state.rows){ r.L=c.L[r.L]||1; r.S=c.S[r.S]||1; r.L2=c.L[r.L2]||1; r.S2=c.S[r.S2]||1; }
+  state.scale = s; save(); renderAll();
+  flash("척도를 바꾸면서 점수를 대략 환산했습니다. 한 번 확인해 주세요.");
+}
+$("sc3").onclick = ()=>setScale("3");
+$("sc5").onclick = ()=>setScale("5");
+
+$("groups").addEventListener("click",e=>{
+  const b = e.target.closest("[data-lib]"); if(!b) return;
+  const item = LIB[+b.dataset.lib];
+  if(state.rows.some(r=>r.task===item.t)){
+    const first = state.rows.find(r=>r.task===item.t);
+    document.querySelector(`[data-id="${first.id}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});
+    flash(`"${item.t}"은 이미 들어가 있습니다.`); return;
+  }
+  state.rows = state.rows.concat(rowsFromLib(item,state.scale)); save(); renderAll();
+  flash(`"${item.t}" 요인 ${item.h.length}건을 추가했습니다.`);
+});
+$("addTask").onclick = ()=>{
+  const gid = uid();
+  state.rows.push({id:uid(),gid,task:"새 작업",cat:CATS[0],hazard:"",law:"",cur:"",L:1,S:1,measure:"",L2:1,S2:1,owner:"",due:""});
+  save(); renderAll();
+  document.querySelector(`[data-g="${gid}"]`)?.focus();
+};
+
+$("list").addEventListener("input",e=>{
+  const f = e.target.dataset.f; if(!f) return;
+  if(e.target.dataset.g){ const g=e.target.dataset.g; state.rows.forEach(r=>{ if(r.gid===g) r.task=e.target.value; }); save(); renderChips(); return; }
+  const card = e.target.closest(".card"); const r = state.rows.find(x=>x.id===card.dataset.id); if(!r) return;
+  r[f] = ["L","S","L2","S2"].includes(f) ? +e.target.value : e.target.value;
+  if(f==="L"||f==="S") card.querySelector('[data-badge="1"]').innerHTML = badge(r.L,r.S);
+  if(f==="L2"||f==="S2") card.querySelector('[data-badge="2"]').innerHTML = badge(r.L2,r.S2);
+  if(f==="cat") card.querySelector(".cardfoot span").textContent = r.cat;
+  if(["L","S","L2","S2"].includes(f)) renderMatrix();
+  save();
+});
+$("list").addEventListener("click",e=>{
+  const d = e.target.closest("[data-del]");
+  if(d){
+    const btn = d;
+    if(btn.dataset.sure!=="1"){ btn.dataset.sure="1"; btn.textContent="한 번 더 누르면 삭제"; setTimeout(()=>{ if(btn.isConnected){ btn.dataset.sure=""; btn.textContent="이 요인 삭제"; } },3000); return; }
+    state.rows = state.rows.filter(r=>r.id!==btn.dataset.del); save(); renderAll(); return;
+  }
+  const a = e.target.closest("[data-addrow]");
+  if(a){
+    const g=a.dataset.addrow, base=state.rows.filter(r=>r.gid===g), last=base[base.length-1];
+    const nr={id:uid(),gid:g,task:last.task,cat:CATS[0],hazard:"",law:"",cur:"",L:1,S:1,measure:"",L2:1,S2:1,owner:"",due:""};
+    state.rows.splice(state.rows.indexOf(last)+1,0,nr); save(); renderAll();
+    document.querySelector(`[data-id="${nr.id}"] [data-f="hazard"]`)?.focus();
+  }
+});
+$("reset").onclick = e=>{
+  const b=e.currentTarget;
+  if(b.dataset.sure!=="1"){ b.dataset.sure="1"; b.textContent="한 번 더 누르면 모두 지움"; setTimeout(()=>{ b.dataset.sure=""; b.textContent="새로 작성"; },3000); return; }
+  b.dataset.sure=""; b.textContent="새로 작성";
+  state = {info:{site:"",dept:"",date:today(),kind:"정기평가",who:""},scale:state.scale,rows:[]}; save(); renderAll();
+  flash("빈 평가표로 시작합니다.");
+};
+
+const HEAD = ["번호","작업명","분류","유해·위험요인","관련근거","현재 안전보건조치","가능성","중대성","위험성","등급","위험성 감소대책","개선 후 가능성","개선 후 중대성","개선 후 위험성","개선 후 등급","담당자","개선 예정일"];
+function tableRows(){
+  return state.rows.map((r,i)=>{ const a=risk(r.L,r.S), b=risk(r.L2,r.S2);
+    return [i+1,r.task,r.cat,r.hazard,r.law,r.cur,r.L,r.S,a,BN[band(a)],r.measure,r.L2,r.S2,b,BN[band(b)],r.owner,r.due]; });
+}
+$("xlsx").onclick = async ()=>{
+  if(!state.rows.length){ flash("먼저 작업을 하나 이상 골라 주세요."); return; }
+  if(!window.XLSX){ flash("엑셀 모듈을 불러오지 못했습니다. '표 복사'를 써 주세요."); return; }
+  const i = state.info, sc = state.scale==="3"?"3×3 (상·중·하)":"5×4 (빈도·강도)";
+  const aoa = [["위험성평가표"],
+    ["사업장명",i.site,"부서·공정",i.dept,"평가일",i.date,"평가 구분",i.kind,"평가자",i.who,"평가 척도",sc],
+    [], HEAD, ...tableRows()];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!merges"] = [{s:{r:0,c:0},e:{r:0,c:HEAD.length-1}}];
+  ws["!cols"] = [5,16,14,36,30,28,7,7,7,7,40,7,7,7,7,10,12].map(w=>({wch:w}));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,"위험성평가표");
+  const data = XLSX.write(wb,{bookType:"xlsx",type:"array"});
+  const name = `위험성평가표_${(i.dept||i.site||"작성본").replace(/[\\/:*?"<>|]/g,"")}_${i.date||today()}.xlsx`;
+  let dl = null; try{ dl = await window.claude?.use?.("downloads"); }catch(e){}
+  if(dl){
+    try{ await dl.save({filename:name,data}); flash("엑셀 파일을 저장했습니다."); }
+    catch(err){ flash(err&&err.code==="declined" ? "저장을 취소했습니다." : "이 화면에서는 저장이 안 됩니다. '표 복사'를 써 주세요."); }
+    return;
+  }
+  try{
+    const url = URL.createObjectURL(new Blob([data],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+    const a = document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),2000); flash("엑셀 파일을 내려받았습니다.");
+  }catch(e){ flash("이 화면에서는 저장이 안 됩니다. '표 복사'를 써 주세요."); }
+};
+$("copy").onclick = async ()=>{
+  if(!state.rows.length){ flash("먼저 작업을 하나 이상 골라 주세요."); return; }
+  const clean = v => String(v??"").replace(/[\t\r\n]+/g," ");
+  const tsv = [HEAD,...tableRows()].map(r=>r.map(clean).join("\t")).join("\n");
+  try{ await navigator.clipboard.writeText(tsv); flash("복사했습니다. 엑셀이나 한글 표에 붙여넣으면 됩니다."); }
+  catch(e){ flash("복사가 막혀 있습니다. 엑셀 받기를 써 주세요."); }
+};
+
+renderAll();
+}
+</script>
