@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}예약 목록 · 동네 빵집{% endblock %}
+{% block nav %}{% include "admin/_nav.html" %}{% endblock %}
+{% block content %}
+<div class="day-nav">
+  <a href="/admin?date={{ prev_day.isoformat() }}" aria-label="전날">‹</a>
+  <form method="get" action="/admin">
+    <input type="date" name="date" value="{{ day.isoformat() }}" onchange="this.form.submit()">
+  </form>
+  <a href="/admin?date={{ next_day.isoformat() }}" aria-label="다음날">›</a>
+  {% if not is_today %}<a href="/admin" class="today-link">오늘</a>{% endif %}
+</div>
+<h1>{% if is_today %}오늘 · {% endif %}{{ day.month }}월 {{ day.day }}일 ({{ "월화수목금토일"[day.weekday()] }})</h1>
+<p class="count">픽업할 예약 <strong>{{ open_count }}건</strong></p>
+
+<section class="card">
+  <h2>준비할 빵 합계 <span class="muted">(아직 안 찾아간 예약)</span></h2>
+  {% if totals %}
+  <ul class="totals">
+    {% for name, qty in totals.items() %}<li><span>{{ name }}</span><strong>{{ qty }}개</strong></li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted">{{ "오늘" if is_today else "이 날" }} 픽업할 예약이 없어요.</p>{% endif %}
+</section>
+
+{% macro res_card(r) %}
+<article class="card res status-{{ r.status }}">
+  <header>
+    <strong>{{ r.customer_name }}</strong> <span class="muted">뒷자리 {{ r.phone }} · {{ r.code }}</span>
+    <span class="badge status-{{ r.status }}">{{ STATUS_LABELS[r.status] }}</span>
+  </header>
+  <p>{% for i in r["items"] %}{{ i.name }} {{ i.quantity }}개{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  <form method="post" action="/admin/reservations/{{ r.id }}/status" class="actions">
+    <input type="hidden" name="date" value="{{ day.isoformat() }}">
+    {% for key, label in STATUS_LABELS.items() if key != r.status %}
+    <button type="submit" name="status" value="{{ key }}" class="small{% if key == 'cancelled' %} danger{% endif %}">{{ label }}</button>
+    {% endfor %}
+  </form>
+</article>
+{% endmacro %}
+
+{% for slot, rows in groups.items() %}
+<section class="slot">
+  <h2 class="slot-time">{{ slot }}</h2>
+  {% for r in rows %}{{ res_card(r) }}{% endfor %}
+</section>
+{% endfor %}
+
+{% if done %}
+<details class="done">
+  <summary>끝난 예약 {{ done|length }}건 <span class="muted">(수령완료·취소)</span></summary>
+  {% for r in done %}
+  <p class="slot-time small-time">{{ r.pickup_at[11:] }}</p>
+  {{ res_card(r) }}
+  {% endfor %}
+</details>
+{% endif %}
+{% endblock %}

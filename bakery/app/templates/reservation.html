@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}예약 확인 · 동네 빵집{% endblock %}
+{% block content %}
+<div class="card">
+  <p class="badge status-{{ r.status }}">{{ STATUS_LABELS[r.status] }}</p>
+  <h1>예약이 접수됐어요</h1>
+  <p class="code">예약번호 <strong>{{ r.code }}</strong></p>
+  <dl class="summary">
+    <dt>찾으러 오는 시간</dt><dd>{{ r.pickup_at[5:7]|int }}월 {{ r.pickup_at[8:10]|int }}일 {{ r.pickup_at[11:] }}</dd>
+    <dt>이름</dt><dd>{{ r.customer_name }} (뒷자리 {{ r.phone }})</dd>
+  </dl>
+  <table class="items">
+    {% for i in r["items"] %}
+    <tr><td>{{ i.name }}</td><td class="num">{{ i.quantity }}개</td><td class="num">{{ (i.price * i.quantity)|won }}</td></tr>
+    {% endfor %}
+    <tr class="sum"><td>합계</td><td></td><td class="num">{{ total|won }}</td></tr>
+  </table>
+  <p class="muted">이 화면을 저장하거나 예약번호를 가게에서 말씀해 주세요. 결제는 가게에서 해요.</p>
+  <a href="/" class="button">처음으로</a>
+</div>
+{% endblock %}
